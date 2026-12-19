@@ -130,7 +130,8 @@ mark{background:var(--mk);color:inherit;border-radius:3px}
 </main>
 
 <div class="md" id="mF" hidden><div class="box" role="dialog" aria-modal="true" aria-labelledby="mT"><h2 id="mT"></h2>
-  <label>Nama<input id="oN" autocomplete="off"></label>
+  <label id="lN">Nama<input id="oN" autocomplete="off"></label>
+  <label id="lB" hidden>Daftar nama (satu nama per baris)<textarea id="oB" rows="8" placeholder="Budi Santoso&#10;Siti Aminah&#10;Andi Wijaya"></textarea><span class="hint" id="oBc"></span></label>
   <label id="lJ">Jabatan<input id="oJ" list="dl" autocomplete="off" placeholder="mis. Staf Administrasi"></label><datalist id="dl"></datalist>
   <div class="btns"><button class="p" id="oS">Simpan</button><button id="oC">Batal</button></div></div></div>
 <div class="md" id="mC" hidden><div class="box" role="alertdialog" aria-modal="true"><p id="cT"></p>
@@ -320,7 +321,7 @@ function node(x,force){
   else h+='<span class="nm"><b>'+esc(x.n)+"</b>"+(x.j?'<br><span class="jb">'+esc(x.j)+"</span>":"")+'</span><button class="s" data-e="'+x.id+'">Ubah</button><button class="s x" data-d="'+x.id+'">Hapus</button>';
   h+="</div>";
   if(isU&&o){
-    h+='<div class="act"><button class="s p" data-ad="'+x.id+'">+ Divisi</button><button class="s p" data-ae="'+x.id+'">+ Karyawan</button><button class="s" data-e="'+x.id+'">Ubah</button><button class="s x" data-d="'+x.id+'">Hapus</button></div>';
+    h+='<div class="act"><button class="s p" data-ad="'+x.id+'">+ Divisi</button><button class="s p" data-ae="'+x.id+'">+ Karyawan</button><button class="s p" data-ab="'+x.id+'">+ Banyak karyawan</button><button class="s" data-e="'+x.id+'">Ubah</button><button class="s x" data-d="'+x.id+'">Hapus</button></div>';
     var ks=kids(x.id).filter(function(c){return f||ook(c)});
     h+='<div class="kids">'+(ks.length?ks.map(function(c){return node(c,f)}).join(""):'<p class="cnt">Belum ada isi. Tambahkan divisi atau karyawan.</p>')+"</div>";
   }
@@ -333,13 +334,24 @@ function renderO(){
   var js={};D.forEach(function(x){if(x.j)js[x.j]=1});
   $("dl").innerHTML=Object.keys(js).sort().map(function(j){return '<option value="'+esc(j)+'">'}).join("");
 }
+function parseB(){return $("oB").value.split("\n").map(function(s){return s.replace(/^\s*(?:\d{1,3}\s*[.)]|[-\u2022*])\s*/,"").trim()}).filter(Boolean)}
+function cntB(){var n=parseB().length;$("oBc").textContent=n?n+" nama akan ditambahkan, masing-masing sebagai karyawan terpisah.":"Tempel atau ketik daftar nama."}
+$("oB").oninput=cntB;
 function showForm(o){
-  fm=o;var e=o.t==="e";
-  $("mT").textContent=o.id?"Ubah "+(e?"karyawan":uLabel(oById(o.id)).toLowerCase()):"Tambah "+(e?"karyawan":o.p?"divisi":"departemen");
-  $("lJ").hidden=!e;$("oN").value=o.n||"";$("oJ").value=o.j||"";$("mF").hidden=false;$("oN").focus();
+  fm=o;var e=o.t==="e",bk=!!o.bulk;
+  $("mT").textContent=bk?"Tambah banyak karyawan":o.id?"Ubah "+(e?"karyawan":uLabel(oById(o.id)).toLowerCase()):"Tambah "+(e?"karyawan":o.p?"divisi":"departemen");
+  $("lJ").hidden=!e;$("lN").hidden=bk;$("lB").hidden=!bk;
+  $("oN").value=o.n||"";$("oJ").value=o.j||"";$("oB").value="";cntB();
+  $("mF").hidden=false;(bk?$("oB"):$("oN")).focus();
 }
 $("oC").onclick=function(){$("mF").hidden=true;fm=null};
 $("oS").onclick=function(){
+  if(fm.bulk){
+    var ns=parseB(),jb=$("oJ").value.trim();if(!ns.length){$("oB").focus();return}
+    ns.forEach(function(x,i){D.push({id:uid()+i,t:"e",n:x,j:jb,p:fm.p})});
+    oopen[fm.p]=1;saveO();$("oC").click();renderO();
+    toast(ns.length+" karyawan ditambahkan"+(jb?" dengan jabatan "+jb:"")+".");return;
+  }
   var n=$("oN").value.trim(),j=$("oJ").value.trim();if(!n){$("oN").focus();return}
   if(fm.id){var x=oById(fm.id);x.n=n;if(x.t==="e")x.j=j}
   else{D.push({id:uid(),t:fm.t,n:n,j:fm.t==="e"?j:"",p:fm.p||null});if(fm.p)oopen[fm.p]=1}
@@ -352,6 +364,7 @@ $("tree").onclick=function(e){
   if(d.t){oopen[d.t]=!oopen[d.t];renderO()}
   else if(d.ad)showForm({t:"u",p:d.ad});
   else if(d.ae)showForm({t:"e",p:d.ae});
+  else if(d.ab)showForm({t:"e",p:d.ab,bulk:1});
   else if(d.e){var x=oById(d.e);showForm({id:x.id,t:x.t,n:x.n,j:x.j})}
   else if(d.d){var y=oById(d.d),s=sub(d.d);delIds=[d.d].concat(s.map(function(z){return z.id}));
     ask('Yakin hapus "'+y.n+'"'+(s.length?" beserta "+s.length+" isi di dalamnya":"")+"? Tindakan ini tidak bisa dibatalkan.",function(){D=D.filter(function(z){return delIds.indexOf(z.id)<0});saveO();renderO()})}
